@@ -1,0 +1,994 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>01/0001｜自由配置ギャラリー（完全版／全3000＋管理4／KBロック＋下画面外部テキスト固定）</title>
+<style>
+:root{
+  --gap:8px; --pad:8px;
+  --bg:#0b0f19; --panel:#121826; --card:#1b2233; --text:#e7ecf3; --muted:#9fb0c8;
+  --accent:#55b2ff; --accent2:#2b85d6; --split:62;
+}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif}
+.wrap{display:flex;flex-direction:column;height:100dvh}
+
+/* ツールバー */
+header{display:flex;gap:var(--gap);align-items:center;padding:var(--pad) var(--pad) 0}
+.toolrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-start}
+.toolbarWrap{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.btnPrimary{appearance:none;border:0;border-radius:999px;padding:10px 16px;background:linear-gradient(180deg,var(--accent),var(--accent2));color:#001225;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(85,178,255,.35)}
+.btn,.chip{appearance:none;border:1px solid #2a3958;background:#182136;color:var(--text);padding:8px 10px;border-radius:10px;cursor:pointer}
+.btn.s{padding:4px 8px;font-size:12px;border-radius:8px}
+.chip{padding:6px 8px;font-size:12px;border-radius:999px}
+.badge{padding:6px 10px;border-radius:999px;background:#263249;color:var(--muted);font-size:12px}
+
+/* 上段 */
+.main{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--gap);padding:var(--gap) var(--pad) var(--pad)}
+.paneTopWrap{position:relative;min-height:140px;flex:0 0 calc(var(--split)*1%)}
+.paneTop{position:relative;height:100%;background:var(--panel);border-radius:12px;overflow:hidden}
+.stageViewport{position:absolute;inset:0;overflow:hidden;cursor:grab}
+.stageViewport.grabbing{cursor:grabbing}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.card{position:absolute;border-radius:12px;background:var(--card);border:1px solid #25304a;box-shadow:0 6px 16px rgba(0,0,0,.25);user-select:none;cursor:pointer;transition:box-shadow .12s, outline-color .12s}
+.card.dragging{opacity:.85;cursor:grabbing;box-shadow:0 14px 36px rgba(0,0,0,.4)}
+.card.selected{outline:2px solid #55b2ff99}
+.thumb{width:100%;height:auto;display:block;background:#0e1422;object-fit:contain;border-top-left-radius:12px;border-top-right-radius:12px}
+.thumbTopText,.thumbBottomText{padding:6px 8px;color:var(--text);line-height:1.3;word-break:break-word}
+.thumbTopText{font-weight:700;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,0));border-bottom:1px solid #25304a}
+.thumbBottomText{color:#cbd6e9;border-top:1px solid #25304a;background:linear-gradient(0deg,rgba(255,255,255,.04),rgba(255,255,255,0))}
+.meta{display:none!important}
+
+/* スプリッタ */
+.splitter{flex:0 0 8px;height:8px;cursor:row-resize;position:relative}
+.splitter::after{content:"";position:absolute;left:calc(50% - 24px);right:calc(50% - 24px);top:3px;height:2px;background:#2a3958;border-radius:2px}
+
+/* 下段（画像＋テキスト3行） */
+.paneBottom{flex:1;min-height:120px;background:#222a3d;border-radius:12px;padding:10px;display:grid;grid-template-rows:auto 1fr;gap:8px;overflow:auto}
+.descMedia{display:flex;gap:10px;align-items:flex-start;flex-wrap:nowrap;overflow:auto}
+.descImgWrap{border:1px solid #223052;border-radius:10px;overflow:hidden;background:#0e1422;cursor:pointer;flex:0 0 auto; position:relative}
+.descImgWrap img{display:block;width:100%;height:auto}
+.descTextCol{display:flex;flex-direction:column;justify-content:space-between;align-self:stretch;min-width:200px;overflow-x:auto}
+.descLine{white-space:pre;word-break:normal;color:var(--muted);overflow:visible}
+.descTextCol .descLine{white-space:nowrap; overflow-x:visible}
+
+/* 固定UI */
+#toolbarToggle{position:absolute;top:8px;right:8px;z-index:10;background:linear-gradient(180deg,var(--accent),var(--accent2));border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;color:#001225;box-shadow:0 4px 10px rgba(0,0,0,.3)}
+#totalCounter{position:absolute;left:8px;top:8px;z-index:10}
+.hidden{display:none!important}
+
+/* 管理3：スプリッタ細く＆固定 */
+.mode-m3 .splitter{height:2px;cursor:default}
+.mode-m3 .splitter::after{left:calc(50% - 24px);right:calc(50% - 24px);top:0;height:2px;opacity:.8}
+
+/* 境界線OFF（物理的に消す） */
+.hidden-split{ display:none !important; }
+
+/* 上画面 右下ボタン */
+.cornerBtns{
+  position:absolute;
+  right:8px;
+  bottom:8px;
+  display:flex;
+  gap:8px;
+  z-index:10;
+}
+.cornerBtns .btn.s{opacity:.95}
+
+/* ジャンプ入力（漢字1文字） */
+#jumpInput{width:2.4em;text-align:center}
+
+/* ▼ 下画面：画像の外側に上下キャプション */
+.descBlock{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+.descCap{color:var(--text);padding:4px 6px;border:1px solid #223052;border-radius:8px;background:#172033;line-height:1.3}
+.descCapTop{font-weight:700;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0))}
+.descCapBottom{color:#cbd6e9;background:linear-gradient(0deg,rgba(255,255,255,.05),rgba(255,255,255,0))}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="toolbarWrap">
+      <div class="toolrow" id="toolbarBody">
+        <button id="modeToggle" class="btnPrimary" title="クリック or Rキーで循環">使用者</button>
+
+        <!-- 上画面用 -->
+        <button class="btn s" id="fitView" data-role="upperCtl">全体表示</button>
+        <button class="btn s" id="goOrigin" data-role="upperCtl">左上へ</button>
+        <span class="chip" id="zoomBadge" data-role="upperCtl">ズーム 100%</span>
+        <span class="chip" id="thumbScaleBadge" data-role="upperCtl">サムネ(選択) —</span>
+
+        <!-- カード内テキスト倍率 -->
+        <span class="chip" data-role="upperCtl cardTextCtl">上テキスト</span>
+        <button class="btn s" id="topTextMinus" data-role="upperCtl cardTextCtl">−</button>
+        <button class="btn s" id="topTextPlus" data-role="upperCtl cardTextCtl">＋</button>
+        <span class="chip" id="topTextScaleBadge" data-role="upperCtl cardTextCtl">上 100%</span>
+
+        <span class="chip" data-role="upperCtl cardTextCtl">下テキスト</span>
+        <button class="btn s" id="bottomTextMinus" data-role="upperCtl cardTextCtl">−</button>
+        <button class="btn s" id="bottomTextPlus" data-role="upperCtl cardTextCtl">＋</button>
+        <span class="chip" id="bottomTextScaleBadge" data-role="upperCtl cardTextCtl">下 100%</span>
+
+        <!-- 下画面用：画像＋文字 -->
+        <span class="chip" data-role="lowerCtl">下画像</span>
+        <button class="btn s" id="imgMinus" data-role="lowerCtl">−</button>
+        <button class="btn s" id="imgPlus" data-role="lowerCtl">＋</button>
+        <span class="chip" id="descImgScaleBadge" data-role="lowerCtl">画像 100%</span>
+
+        <span class="chip" data-role="lowerCtl">文字</span>
+        <button class="btn s" id="textMinus" data-role="lowerCtl">−</button>
+        <button class="btn s" id="textPlus" data-role="lowerCtl">＋</button>
+        <span class="chip" id="descTextScaleBadge" data-role="lowerCtl">文字 100%</span>
+
+        <!-- 管理3：境界線 ON/OFF -->
+        <button class="btn s" id="splitToggle" data-role="lowerCtl">境界線 ON</button>
+
+        <!-- 状態バッジ -->
+        <span class="chip" id="kbStateBadge" title="Shift+Sでキーボード操作の総合ON/OFF">KB: ON</span>
+        <span class="chip" id="lowerStateBadge" title="Yで下画面の表示/非表示">下画面: ON</span>
+        <span class="chip" id="lowerTextBadge"  title="管理3で切替（画像は残しテキスト列のみON/OFF）">下テキスト: ON</span>
+
+        <!-- 管理3：下画面のテキスト列／上下キャプションの可視切替 -->
+        <button class="btn s" id="lowerTextToggle" data-role="lowerCtl" title="テキスト列を表示/非表示（管理3）">下テキスト ON</button>
+        <button class="btn s" id="lowerCapsToggle" data-role="lowerCtl" title="画像の上下キャプションを表示/非表示（管理3）">上下キャプション ON</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="paneTopWrap" id="paneTopWrap">
+      <div class="paneTop">
+        <button class="btn s" id="toolbarToggle" aria-expanded="true" aria-controls="toolbarBody">ツールを隠す ▲</button>
+        <div id="totalCounter" class="badge" aria-live="polite"></div>
+        <div id="adminHint" class="badge" style="position:absolute;right:8px;top:36px" hidden>
+          管理2：Shift＋画像クリック＝選択／Shift＋空白ドラッグ＝選択群移動／通常クリック＝拡大／右クリック＝縮小
+        </div>
+
+        <!-- 右下：ジャンプ入力／DL配置／DL画面 -->
+        <div class="cornerBtns" id="cornerBtns">
+          <input id="jumpInput" class="btn s" maxlength="1" placeholder="漢" title="ジャンプ用: 漢字1文字を保存" />
+          <button class="btn s" id="btnJump" title="ジャンプ実行（今は保存のみ）">ジャンプ</button>
+
+          <button class="btn s" id="btnDownloadState" title="位置/個別倍率を書き出し">DL 配置</button>
+          <button class="btn s" id="btnDownloadSizes" title="上画面・下画面・カード1サイズを書き出し">DL 画面</button>
+          <button class="btn s" id="btnNextPage" title="次のページへ">次へ ▶</button>
+        </div>
+
+        <div id="viewport" class="stageViewport"><div id="stage" class="stage"></div></div>
+      </div>
+    </div>
+
+    <!-- スプリッタ -->
+    <div id="splitter" class="splitter" title="ドラッグで上下の高さを調整"></div>
+
+    <!-- 下段（画像＋テキスト3行：長文は横スクロール。上下カードテキストは画像“外側”に表示） -->
+    <section class="paneBottom" aria-label="説明表示エリア">
+      <div class="descMedia" id="descMedia"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ====================== 設定 ====================== */
+const CONFIG = {
+  GRID_COLS: 15, GRID_ROWS: 10,
+  CARD_W: 140, CARD_H_TEXT: 36, GAP: 12, PADDING: 60,
+  THUMB_SCALE_MIN: 50, THUMB_SCALE_MAX: 300, THUMB_STEP: 10,
+  DEFAULT_THUMB_SCALE: 140,
+  DEFAULT_ZOOM: 50
+};
+
+/* ストレージキー */
+const LS = {
+  POS:'gallery_pos_v3', SPLIT:'gallery_split_v1', ZOOM:'gallery_zoom_v1',
+  DIS:'desc_img_scale_v2', DTS:'desc_text_scale_v3', TS_MAP:'thumb_scale_map_v1',
+  TTS_TOP:'thumb_top_text_scale_v1', TTS_BTM:'thumb_bottom_text_scale_v1',
+  MODESTEP:'gallery_mode_step_v9', TB:'toolbar_open_v1',
+  SPLIT_VISIBLE:'gallery_split_visible_v1',
+  KB_ON:'kb_controls_on_v1',
+  LOWER_ON:'lower_visible_on_v1',          // 参照用キー（今回は永続しない）
+  JUMP_CHAR:'jump_char_v1',
+  LOWER_TEXT_ON:'lower_text_on_v1',
+  LOWER_CAPS_ON:'lower_caps_on_v1',
+  TEXT_OVERRIDE:'text_override_map_v1'     // ページ単位＋ID単位で上/下テキスト上書き
+};
+
+/* ====================== util ====================== */
+const $=(s,p=document)=>p.querySelector(s);
+function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
+function loadNum(k,def){const raw=localStorage.getItem(k); if(raw==null) return def; const n=parseFloat(raw); return Number.isFinite(n)?n:def;}
+function saveNum(k,v){localStorage.setItem(k,String(v))}
+function SHOW(el,on){if(!el) return; el.classList.toggle('hidden',!on)}
+function pad4(n){return String(n).padStart(4,'0')}
+function loadScript(src){return new Promise(res=>{const s=document.createElement('script');s.src=src;s.onload=()=>res(true);s.onerror=()=>res(false);document.head.appendChild(s);});}
+function getPage4FromPathOrTitle(){const m1=(location.pathname||'').match(/(\d{4})\.html$/);if(m1) return m1[1];const m2=String(document.title||'').match(/(\d{4})/);return (m2?m2[1]:'0001');}
+function getFolderName(){const m=(location.pathname||'').match(/\/([^/]+)\/[^/]*\.html?$/);return m?m[1]:'01_kanzi_map';}
+function getTypeFromPath(){ return getFolderName(); }
+function svgDataUri(num){
+  const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'>
+  <defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#1f2e4a'/><stop offset='100%' stop-color='#0e1627'/></linearGradient></defs>
+  <rect width='100%' height='100%' fill='url(#g)'/>
+  <circle cx='300' cy='300' r='230' fill='none' stroke='#3f5fa1' stroke-width='6'/>
+  <text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' font-size='180' font-weight='700' fill='#d9e7ff'>${num}</text>
+</svg>`;
+  return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
+}
+
+/* ====================== 参照 ====================== */
+const toolbarBody=$('#toolbarBody'), toolbarToggle=$('#toolbarToggle');
+const modeToggle=$('#modeToggle');
+const paneTopWrap=$('#paneTopWrap'), splitter=$('#splitter');
+const viewport=$('#viewport'), stage=$('#stage');
+const adminHint=$('#adminHint'), totalCounter=$('#totalCounter');
+const btnFit=$('#fitView'), btnOrigin=$('#goOrigin');
+const zoomBadge=$('#zoomBadge'), thumbScaleBadge=$('#thumbScaleBadge');
+const topTextPlus=$('#topTextPlus'), topTextMinus=$('#topTextMinus'), topTextBadge=$('#topTextScaleBadge');
+const bottomTextPlus=$('#bottomTextPlus'), bottomTextMinus=$('#bottomTextMinus'), bottomTextBadge=$('#bottomTextScaleBadge');
+const imgPlus=$('#imgPlus'), imgMinus=$('#imgMinus'), descImgScaleBadge=$('#descImgScaleBadge');
+const textPlus=$('#textPlus'), textMinus=$('#textMinus'), descTextScaleBadge=$('#descTextScaleBadge');
+const splitToggle=$('#splitToggle');
+const descMedia=$('#descMedia');
+const btnDL=$('#btnDownloadState');
+const btnNext=$('#btnNextPage');
+const btnDLSizes=$('#btnDownloadSizes');
+
+const kbStateBadge=$('#kbStateBadge');
+const lowerStateBadge=$('#lowerStateBadge');
+const lowerTextBadge=$('#lowerTextBadge');
+
+const lowerTextToggle=$('#lowerTextToggle');
+const lowerCapsToggle=$('#lowerCapsToggle');
+
+const jumpInput=$('#jumpInput');
+const btnJump=$('#btnJump');
+
+/* ====================== 外部データ（正本） ====================== */
+window.KANJI_PACK = window.KANJI_PACK || {};
+let DATA={items:[],texts:{}}; let items=[];
+
+/* ====================== ステージ計測 ====================== */
+const CARD_W_BASE=CONFIG.CARD_W;
+const CARD_H=CONFIG.CARD_W+CONFIG.CARD_H_TEXT;
+const PAGE_NS=(location.pathname||'page').replace(/[^\w.-]+/g,'_');
+const pageKey=base=>`${base}__${PAGE_NS}`;
+function stageSize(){
+  const cols=Math.max(CONFIG.GRID_COLS, items.length);
+  const w = CONFIG.PADDING*2 + cols*(CARD_W_BASE) + (cols-1)*CONFIG.GAP;
+  const h = CONFIG.PADDING*2 + CONFIG.GRID_ROWS*CARD_H + (CONFIG.GRID_ROWS-1)*CONFIG.GAP;
+  return {w,h};
+}
+function percentToPx(p){const S=stageSize();return{x:p.x*S.w,y:p.y*S.h}}
+function pxToPercent(px){const S=stageSize();return{x:clamp(px.x/S.w,0,1),y:clamp(px.y/S.h,0,1)}}
+
+/* ====================== 状態 ====================== */
+let currentId=null;
+let zoom=loadNum(LS.ZOOM,CONFIG.DEFAULT_ZOOM);
+let pan={x:0,y:0};
+let descImgScale=clamp(loadNum(LS.DIS,100),1,300);
+let descTextScale=clamp(loadNum(LS.DTS,100),10,800);
+let topTextScale=clamp(loadNum(LS.TTS_TOP,100),50,300);
+let bottomTextScale=clamp(loadNum(LS.TTS_BTM,100),50,300);
+let modeStep=parseInt(localStorage.getItem(LS.MODESTEP)||'1',10); if(!(modeStep>=1&&modeStep<=5)) modeStep=1;
+let splitVisible = (localStorage.getItem(LS.SPLIT_VISIBLE) ?? '1') !== '0';
+
+// キーボード全般ON/OFF（Shift+Sだけは常時有効）
+let kbOn = (localStorage.getItem(LS.KB_ON) ?? '1') !== '0';
+// 下画面表示（更新/別ページ移動で復活＝初期値 true、永続しない）
+let lowerOn = true;
+// 下キャプション表示（画像の上下キャプション・管理3で切替）
+let lowerCapsOn = (localStorage.getItem(LS.LOWER_CAPS_ON) ?? '1') !== '0';
+// 下テキスト列の可視（管理3で切替）
+let lowerTextOn = (localStorage.getItem(LS.LOWER_TEXT_ON) ?? '1') !== '0';
+
+// 上下比率の復元用（下画面OFF時は上100%に、ONで戻す）
+let rememberedSplitPct = loadNum(LS.SPLIT,62);
+
+function loadScaleMap(){try{return JSON.parse(localStorage.getItem(pageKey(LS.TS_MAP))||'{}')||{}}catch(e){return{}}}
+function saveScaleMap(){localStorage.setItem(pageKey(LS.TS_MAP),JSON.stringify(thumbScaleMap))}
+
+/* 個別倍率の自己修復 */
+function getCardScale(id){
+  const raw = thumbScaleMap[id];
+  let v = Number(raw);
+  if(!Number.isFinite(v) || v<=0){
+    v = CONFIG.DEFAULT_THUMB_SCALE;
+    thumbScaleMap[id] = v;
+    saveScaleMap();
+  }
+  v = Math.round(v);
+  v = Math.max(CONFIG.THUMB_SCALE_MIN, Math.min(CONFIG.THUMB_SCALE_MAX, v));
+  return v;
+}
+function setCardScale(id,next){
+  let v = Math.round(Number(next));
+  if(!Number.isFinite(v) || v<=0) v = CONFIG.DEFAULT_THUMB_SCALE;
+  v = Math.max(CONFIG.THUMB_SCALE_MIN, Math.min(CONFIG.THUMB_SCALE_MAX, v));
+  thumbScaleMap[id]=v; saveScaleMap();
+}
+let thumbScaleMap=loadScaleMap();
+
+function savePositions(){localStorage.setItem(pageKey(LS.POS),JSON.stringify(pos))}
+function loadPositions(){
+  try{
+    const p=JSON.parse(localStorage.getItem(pageKey(LS.POS))||'{}');
+    if(p && typeof p==='object' && Object.keys(p).length) return p;
+  }catch(_){}
+  const L={}, pad=CONFIG.PADDING, gap=CONFIG.GAP;
+  const baseW = CONFIG.CARD_W * (CONFIG.DEFAULT_THUMB_SCALE/100);
+  const stepX = Math.round(baseW + gap);
+  const stepY = Math.round(CONFIG.CARD_W + CONFIG.CARD_H_TEXT + gap);
+  const cols  = Math.max(1, Math.min(CONFIG.GRID_COLS, Math.max(1, items.length)));
+  const S = stageSize();
+  items.forEach((it, idx)=>{
+    const c = idx % cols;
+    const r = Math.floor(idx / cols);
+    const xpx = pad + c*stepX;
+    const ypx = pad + r*stepY;
+    L[it.id] = { x: Math.max(0, Math.min(1, xpx/S.w)), y: Math.max(0, Math.min(1, ypx/S.h)) };
+  });
+  return L;
+}
+let pos={};
+
+/* ========= 下画面テキスト上書き（ページ＋ID単位で保存。今回は閲覧のみで編集しない） ========= */
+function ovrKey(){ return pageKey(LS.TEXT_OVERRIDE); }
+function loadTextOverride(){
+  try{ return JSON.parse(localStorage.getItem(ovrKey())||'{}')||{} }catch(_){ return {} }
+}
+function saveTextOverride(map){ localStorage.setItem(ovrKey(), JSON.stringify(map||{})); }
+let TXT_OVR = loadTextOverride();
+function getTopTextFor(id){ const k=String(id); return (TXT_OVR[k]?.top ?? items.find(it=>it.id==id)?.topText ?? ''); }
+function getBottomTextFor(id){ const k=String(id); return (TXT_OVR[k]?.bottom ?? items.find(it=>it.id==id)?.bottomText ?? ''); }
+
+/* ====================== IndexedDB（ページ単位） ====================== */
+const IDB = {
+  db:null, name:"KANJI_DB", store:"state_pages",
+  open(){return new Promise((res,rej)=>{ if(this.db) return res(this.db); const req=indexedDB.open(this.name,2);
+    req.onupgradeneeded=()=> req.result.createObjectStore(this.store);
+    req.onsuccess=()=>{ this.db=req.result; res(this.db); };
+    req.onerror =()=> rej(req.error); });},
+  async get(page4){const db=await this.open(); return new Promise((res,rej)=>{ const tx=db.transaction(this.store,"readonly"); const r=tx.objectStore(this.store).get(page4); r.onsuccess=()=>res(r.result||null); r.onerror=()=>rej(r.error); });},
+  async set(page4,val){const db=await this.open(); return new Promise((res,rej)=>{ const tx=db.transaction(this.store,"readwrite"); tx.objectStore(this.store).put(val,page4); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); });},
+  async clear(){const db=await this.open(); return new Promise((res,rej)=>{ const tx=db.transaction(this.store,"readwrite"); const r=tx.objectStore(this.store).clear(); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); });}
+};
+
+/* ====================== state_all.js → IndexedDB投入（初回のみ） ====================== */
+function normalizeStateEntry(entry, pageItems){
+  if (entry && !Array.isArray(entry) && (entry.pos || entry.scale || entry.textOverride)) return entry;
+  const pos = {}, scale = {};
+  const defScale = CONFIG.DEFAULT_THUMB_SCALE;
+  const arr = Array.isArray(entry) ? entry : [];
+  for (let i = 0; i < pageItems.length; i++){
+    const it = pageItems[i];
+    const t = arr[i] || [];
+    const x = Number(t[0]), y = Number(t[1]), s = Number(t[2]);
+    pos[it.id] = { x: Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0,
+                   y: Number.isFinite(y) ? Math.max(0, Math.min(1, y)) : 0 };
+    scale[it.id] = Number.isFinite(s) ? Math.round(s) : defScale;
+  }
+  return { pos, scale };
+}
+
+async function ensurePageStateLoaded(page4, type2){
+  const hit = await IDB.get(page4);
+  if (hit && typeof hit==='object') return hit;
+
+  const ok = await loadScript('./data/state_all.js');
+  if (ok && window.STATE_ALL && typeof window.STATE_ALL==='object') {
+    const all = window.STATE_ALL;
+    const cur = all[page4] ?? null;
+    if (cur) { try{ await IDB.set(page4, cur); }catch(_){} }
+    (function bulkImport(){
+      const keys = Object.keys(all).filter(k=>k!==page4);
+      const BATCH = 100; let i=0;
+      (function loop(){
+        const slice = keys.slice(i, i+BATCH);
+        Promise.all(slice.map(k=>IDB.set(k, all[k]).catch(()=>{})))
+          .finally(()=>{ i += BATCH; if (i < keys.length) setTimeout(loop, 0); });
+      })();
+    })();
+    return cur;
+  }
+
+  const ok2 = await loadScript(`./data/state_${page4}.js`);
+  if (ok2) {
+    const ent=(KANJI_PACK._ovState?.[type2]||{})[page4];
+    if (ent) { try{ await IDB.set(page4,ent); }catch(_){} return ent; }
+  }
+  return null;
+}
+
+async function tryLoadExternalState(type2, page4){
+  const ent = await ensurePageStateLoaded(page4, type2);
+  return !!ent;
+}
+
+/* ====================== 外部 → 内部DATA 構築 ====================== */
+function parseShortCards(val){
+  if(Array.isArray(val)) return val.slice();
+  if(typeof val==='string'){
+    const m = val.match(/[\d, ]+/);
+    if(m){ return m[0].split(',').map(s=>parseInt(s.trim(),10)).filter(n=>Number.isFinite(n)); }
+  }
+  if(val && Array.isArray(val.imgs)) return val.imgs.slice();
+  return [];
+}
+function buildDataFromExternal(){
+  const folder=getFolderName();
+  const page4=getPage4FromPathOrTitle();
+
+  let entry = (KANJI_PACK.cards||{})[page4];
+  if (entry == null) {
+    const C = KANJI_PACK._cards || {};
+    const F = C[folder] || C[getTypeFromPath()] || C['01_kanzi_map'] || C['kanzi_map'] || null;
+    if (F) entry = F[page4] ?? F[String(parseInt(page4,10))] ?? null;
+  }
+
+  const nums = parseShortCards(entry);
+  const T = KANJI_PACK.T || {};
+  const use = nums.length ? nums : [1];
+
+  items = use.map(num=>({
+    id:num, number:num, title:`イラスト ${pad4(num)}`,
+    imgSrc:`../img/${pad4(num)}.jpg`,
+    topText:(T[num]?.[0]) ?? '',
+    bottomText:(T[num]?.[1]) ?? '',
+    descTop:(T[num]?.[2]) ?? '',
+    descMid:(T[num]?.[3]) ?? '',
+    descBot:(T[num]?.[4]) ?? ''
+  }));
+
+  const texts = {};
+  use.forEach(num=>{
+    texts[String(num)] = { bodyTop: T[num]?.[2] ?? '', bodyMid: T[num]?.[3] ?? '', bodyBot: T[num]?.[4] ?? '', bImage:null };
+  });
+
+  DATA = { items, texts };
+  pos = loadPositions();
+
+  if (!currentId && items.length) currentId = items[0].id;
+}
+
+/* ====================== ローカル優先で state を適用 ====================== */
+async function applyStateForPageAfterBuild(page4, type2){
+  let localPosRaw=null, localScaleRaw=null;
+  try{ localPosRaw = JSON.parse(localStorage.getItem(pageKey(LS.POS))||'{}'); }catch(_){}
+  try{ localScaleRaw = JSON.parse(localStorage.getItem(pageKey(LS.TS_MAP))||'{}'); }catch(_){}
+  const hasLocalPos   = localPosRaw && Object.keys(localPosRaw).length>0;
+  const hasLocalScale = localScaleRaw && Object.keys(localScaleRaw).length>0;
+
+  if (hasLocalPos || hasLocalScale){
+    if (hasLocalPos)   pos = localPosRaw;
+    if (hasLocalScale) { thumbScaleMap = localScaleRaw; }
+    return true;
+  }
+
+  let ent = await IDB.get(page4);
+  if (!ent) {
+    if (window.STATE_ALL && (window.STATE_ALL[page4]!=null)) ent = window.STATE_ALL[page4];
+    else ent = (KANJI_PACK._ovState?.[type2]||{})[page4] || null;
+  }
+  if (!ent) return false;
+
+  const normalized = normalizeStateEntry(ent, items);
+  try{
+    if (normalized.pos)   { pos = JSON.parse(JSON.stringify(normalized.pos)); savePositions(); }
+    if (normalized.scale) { thumbScaleMap = JSON.parse(JSON.stringify(normalized.scale)); saveScaleMap(); }
+    if (normalized.textOverride){
+      TXT_OVR = Object.assign({}, TXT_OVR, normalized.textOverride);
+      saveTextOverride(TXT_OVR);
+    }
+    return true;
+  }catch(_){ return false; }
+}
+
+/* ====================== 上段描画 ====================== */
+function updateTotalCounter(){ totalCounter.textContent=`カード ${items.length}枚` }
+function renderStage(){
+  updateTotalCounter();
+  const S=stageSize();
+  stage.style.width=S.w+'px'; stage.style.height=S.h+'px';
+  stage.style.transform=`translate(${pan.x}px, ${pan.y}px) scale(${zoom/100})`;
+  stage.innerHTML='';
+
+  items.forEach(it=>{
+    const p=pos[it.id]||{x:0,y:0}; const base=percentToPx(p);
+    const card=document.createElement('article');
+    card.className='card'; card.dataset.id=it.id;
+    if(selected.has(it.id)) card.classList.add('selected');
+    card.style.left=Math.round(base.x)+'px';
+    card.style.top =Math.round(base.y)+'px';
+    card.style.width=Math.round(CONFIG.CARD_W * (getCardScale(it.id)/100))+'px';
+
+    const topT=document.createElement('div'); topT.className='thumbTopText'; topT.style.fontSize=`${Number(topTextScale)||100}%`; topT.textContent=getTopTextFor(it.id);
+    const img=document.createElement('img'); img.className='thumb'; img.alt=`No.${it.number} サムネイル`; img.src=it.imgSrc;
+
+    let fallbackSet=false;
+    const setFallback=()=>{ if(!fallbackSet){ fallbackSet=true; img.src=svgDataUri(it.number); } };
+    img.addEventListener('error', setFallback, { once:true });
+    requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{ if(!img.naturalWidth) setFallback(); })));
+
+    const btmT=document.createElement('div'); btmT.className='thumbBottomText'; btmT.style.fontSize=`${Number(bottomTextScale)||100}%`; btmT.textContent=getBottomTextFor(it.id);
+
+    card.appendChild(topT); card.appendChild(img); card.appendChild(btmT);
+    attachCardHandlers(card,it);
+    stage.appendChild(card);
+  });
+
+  applyModeUI();
+  updateBadges();
+}
+
+/* ====================== 下段描画（画像＋3行：列を横スクロール） ====================== */
+let lastDescRefs=null;
+function renderDesc(){
+  const paneBottom=$('.paneBottom');
+  // 下画面の表示/非表示（Yトグル）は pane 全体
+  if(!lowerOn){ paneBottom.classList.add('hidden'); return; }
+  else { paneBottom.classList.remove('hidden'); }
+
+  descMedia.innerHTML=''; lastDescRefs=null;
+  if(currentId==null) return;
+  const key=String(currentId); const t=DATA.texts[key];
+  const hovered=items.find(it=>String(it.id)===key);
+
+  // 画像ブロック（画像の外側に上下キャプション）
+  const block=document.createElement('div'); block.className='descBlock';
+  const capTop=document.createElement('div');  capTop.className='descCap descCapTop';
+  const capBtm=document.createElement('div');  capBtm.className='descCap descCapBottom';
+  // 表示ON/OFF（管理3トグル）※画像は常に残す
+  capTop.style.display = lowerCapsOn ? '' : 'none';
+  capBtm.style.display = lowerCapsOn ? '' : 'none';
+  capTop.textContent = getTopTextFor(currentId);
+  capBtm.textContent = getBottomTextFor(currentId);
+
+  const imgWrap=document.createElement('div'); imgWrap.className='descImgWrap';
+  const img=document.createElement('img'); img.alt=`No.${currentId} の画像`;
+  img.src = t?.bImage || hovered?.imgSrc || svgDataUri(currentId);
+  applyScaledImageSize(imgWrap,img,descImgScale);
+  img.addEventListener('error',()=>{ img.src=svgDataUri(currentId); },{once:true});
+  imgWrap.appendChild(img);
+
+  block.appendChild(capTop);
+  block.appendChild(imgWrap);
+  block.appendChild(capBtm);
+
+  // テキスト列（3行＝縦並び、列全体を横スクロール）
+  const col=document.createElement('div'); col.className='descTextCol';
+  col.style.fontSize=`${Number(descTextScale)||100}%`;
+  const topLine=document.createElement('div'); topLine.className='descLine'; topLine.textContent=getTopTextFor(currentId);
+  const midLine=document.createElement('div'); midLine.className='descLine'; midLine.textContent=t?.bodyTop ?? '';
+  const botLine=document.createElement('div'); botLine.className='descLine'; botLine.textContent=(t?.bodyMid ?? '') + (t?.bodyBot ? '　' + t.bodyBot : '');
+  col.appendChild(topLine); col.appendChild(midLine); col.appendChild(botLine);
+
+  // レイアウト（画像は左固定、列は右固定）
+  descMedia.append(block, col);
+
+  // 「下テキスト OFF」は列のみを隠す（画像＆上下キャプションは残す）
+  col.style.display = lowerTextOn ? '' : 'none';
+
+  // 高さ同期：画像ブロック高に合わせて列の高さを揃える
+  function syncH(){
+    const h = block.getBoundingClientRect().height || 0;
+    if (col && h>0) col.style.height = Math.round(h)+'px';
+  }
+  if(img.complete) requestAnimationFrame(syncH);
+  else img.addEventListener('load',()=>requestAnimationFrame(syncH),{once:true});
+
+  lastDescRefs={imgBlock:block,imgWrap,imgEl:img,textCol:col};
+}
+window.addEventListener('resize',()=>{if(lastDescRefs){const {imgBlock,textCol}=lastDescRefs; const h=imgBlock.getBoundingClientRect().height; if(h>0) textCol.style.height=Math.round(h)+'px';}});
+
+/* ====================== 選択集合（管理2・Shift運用） ====================== */
+const selected=new Set();
+function clearSelection(){selected.clear(); stage.querySelectorAll('.card.selected').forEach(el=>el.classList.remove('selected'))}
+function toggleSelect(id, on){
+  const el=stage.querySelector(`.card[data-id="${id}"]`);
+  if(on===undefined){ if(selected.has(id)){selected.delete(id); el?.classList.remove('selected');} else {selected.add(id); el?.classList.add('selected');} }
+  else { if(on){selected.add(id); el?.classList.add('selected');} else {selected.delete(id); el?.classList.remove('selected');} }
+}
+
+/* ====================== カードイベント ====================== */
+function attachCardHandlers(card,item){
+  const imgEl=card.querySelector('img.thumb');
+  const selectCurrent=()=>{ if(freezeHover) return; currentId=item.number; renderDesc(); updateBadges(); };
+  card.addEventListener('mouseenter', selectCurrent);
+  card.addEventListener('focus', selectCurrent);
+
+  // 管理2：Shift無し＝拡大/縮小、Shift中＝選択トグル
+  card.addEventListener('click',(e)=>{
+    if(modeStep!==3) return;
+    if(e.shiftKey){
+      if(e.target===imgEl){ toggleSelect(item.id); }
+      e.preventDefault(); e.stopPropagation();
+      updateBadges();
+      return;
+    }
+    setCardScale(item.id, getCardScale(item.id)+CONFIG.THUMB_STEP);
+    currentId=item.number; renderStage(); renderDesc();
+  });
+
+  card.addEventListener('contextmenu',(e)=>{
+    if(modeStep!==3) return;
+    if(!e.shiftKey){
+      e.preventDefault();
+      setCardScale(item.id, getCardScale(item.id)-CONFIG.THUMB_STEP);
+      currentId=item.number; renderStage(); renderDesc();
+    }
+  });
+
+  // 管理1：単体ドラッグ
+  let dragging=false,start=null,orig=null;
+  card.addEventListener('mousedown',(e)=>{
+    if(modeStep!==2) return;
+    e.preventDefault();
+    dragging=true; card.classList.add('dragging');
+    const left=parseFloat(card.style.left||'0'), top=parseFloat(card.style.top||'0');
+    start={x:e.clientX,y:e.clientY}; orig={left,top};
+    const onMove=(ev)=>{ if(!dragging) return; const dx=(ev.clientX-start.x)/(zoom/100), dy=(ev.clientY-start.y)/(zoom/100); card.style.left=(orig.left+dx)+'px'; card.style.top=(orig.top+dy)+'px'; };
+    const onUp=()=>{ dragging=false; card.classList.remove('dragging'); window.removeEventListener('mousemove',onMove);
+      const L=parseFloat(card.style.left||'0'), T=parseFloat(card.style.top||'0'); pos[item.id]=pxToPercent({x:L,y:T}); savePositions(); };
+    window.addEventListener('mousemove',onMove); window.addEventListener('mouseup',onUp,{once:true});
+  });
+}
+
+/* ====================== パン / ズーム / 一括移動 ====================== */
+(function(){
+  viewport.addEventListener('mousedown',(e)=>{
+    if(e.target!==viewport && e.target!==stage) return;
+
+    // 管理2 + Shift：選択群一括移動
+    if(modeStep===3 && e.shiftKey){
+      if(selected.size===0){ return; }
+      e.preventDefault();
+      const bases=[...selected].map(id=>{
+        const el=stage.querySelector(`.card[data-id="${id}"]`);
+        return {id, el, left:parseFloat(el.style.left||'0'), top:parseFloat(el.style.top||'0')};
+      });
+      let moving=true; const s={x:e.clientX,y:e.clientY};
+      const onMove=(ev)=>{
+        if(!moving) return;
+        const dx=(ev.clientX-s.x)/(zoom/100), dy=(ev.clientY-s.y)/(zoom/100);
+        bases.forEach(b=>{ b.el.style.left=(b.left+dx)+'px'; b.el.style.top=(b.top+dy)+'px'; });
+      };
+      const onUp=()=>{
+        moving=false; window.removeEventListener('mousemove',onMove);
+        bases.forEach(b=>{
+          const L=parseFloat(b.el.style.left||'0'), T=parseFloat(b.el.style.top||'0');
+          pos[b.id]=pxToPercent({x:L,y:T});
+        });
+        savePositions();
+      };
+      window.addEventListener('mousemove',onMove);
+      window.addEventListener('mouseup',onUp,{once:true});
+      return;
+    }
+
+    // 通常パン
+    e.preventDefault();
+    let dragging=true; viewport.classList.add('grabbing');
+    const s={x:e.clientX,y:e.clientY}, orig={x:pan.x,y:pan.y};
+    const onMove=(ev)=>{ if(!dragging) return; pan.x=orig.x+(ev.clientX-s.x); pan.y=orig.y+(ev.clientY-s.y); stage.style.transform=`translate(${pan.x}px, ${pan.y}px) scale(${zoom/100})`; };
+    const onUp=()=>{ dragging=false; viewport.classList.remove('grabbing'); window.removeEventListener('mousemove',onMove); };
+    window.addEventListener('mousemove',onMove); window.addEventListener('mouseup',onUp,{once:true});
+  });
+
+  // 空白クリックで選択解除（管理2、Shift無し）
+  viewport.addEventListener('click',(e)=>{
+    if(modeStep===3 && !e.shiftKey){
+      if(e.target===viewport || e.target===stage){ clearSelection(); }
+    }
+  });
+
+  // ホイールズーム
+  viewport.addEventListener('wheel',(e)=>{
+    if(!e.ctrlKey) e.preventDefault();
+    const old=zoom, delta=Math.sign(e.deltaY);
+    zoom=clamp(zoom+(-delta*5),50,200); saveNum(LS.ZOOM,zoom);
+    const rect=viewport.getBoundingClientRect(), cx=(e.clientX-rect.left)-pan.x, cy=(e.clientY-rect.top)-pan.y;
+    const sO=old/100, sN=zoom/100; pan.x-=cx*(sN-sO); pan.y-=cy*(sN-sO);
+    stage.style.transform=`translate(${pan.x}px, ${pan.y}px) scale(${zoom/100})`;
+    updateBadges();
+  },{passive:false});
+})();
+
+/* ====================== スプリッタ＆上下比率（管理3固定／ON-OFF・下画面非表示で上100%） ====================== */
+(function(){
+  document.documentElement.style.setProperty('--split', String(loadNum(LS.SPLIT,62)));
+
+  const getSplitPct = ()=> parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--split')) || 62;
+  const setSplitPct = (pct)=> { document.documentElement.style.setProperty('--split', String(pct)); saveNum(LS.SPLIT, pct); };
+
+  function setSplitterDisplay(on){
+    splitter.classList.toggle('hidden-split', !on);
+    if(splitToggle) splitToggle.textContent = on ? '境界線 OFF' : '境界線 ON';
+  }
+
+  function applySplitVisibleOnly(){
+    const isOn = (localStorage.getItem(LS.SPLIT_VISIBLE) ?? '1') !== '0';
+    setSplitterDisplay(isOn && lowerOn);
+  }
+
+  // 下画面ON/OFFに合わせて上段の高さを自動調整
+  function applyLowerOnOff(){
+    if(lowerOn){
+      setSplitPct(clamp(rememberedSplitPct,5,95));
+      applySplitVisibleOnly();
+    }else{
+      rememberedSplitPct = getSplitPct();
+      setSplitPct(100);
+      setSplitterDisplay(false);
+    }
+  }
+
+  splitToggle?.addEventListener('click',()=>{
+    if(modeStep!==4) return;
+    const cur = (localStorage.getItem(LS.SPLIT_VISIBLE) ?? '1') !== '0';
+    const next = !cur;
+    localStorage.setItem(LS.SPLIT_VISIBLE, next ? '1' : '0');
+    applySplitVisibleOnly();
+  });
+
+  window.__applyLowerOnOff = applyLowerOnOff;
+  window.__applySplitVisibleOnly = applySplitVisibleOnly;
+
+  applyLowerOnOff();
+})();
+
+/* ====================== 下画面スケール（画像＋文字） ====================== */
+imgPlus?.addEventListener('click',()=>{if(modeStep!==4) return; descImgScale=clamp((Number(descImgScale)||100)+1,1,300); saveNum(LS.DIS,descImgScale); renderDesc();});
+imgMinus?.addEventListener('click',()=>{if(modeStep!==4) return; descImgScale=clamp((Number(descImgScale)||100)-1,1,300); saveNum(LS.DIS,descImgScale); renderDesc();});
+textPlus?.addEventListener('click',()=>{if(modeStep!==4) return; descTextScale=clamp((Number(descTextScale)||100)+5,10,800); saveNum(LS.DTS,descTextScale); renderDesc();});
+textMinus?.addEventListener('click',()=>{if(modeStep!==4) return; descTextScale=clamp((Number(descTextScale)||100)-5,10,800); saveNum(LS.DTS,descTextScale); renderDesc();});
+
+/* ====================== 下テキスト列／上下キャプションのボタン更新 ====================== */
+function applyLowerButtons(){
+  if(lowerTextToggle) lowerTextToggle.textContent = lowerTextOn ? '下テキスト ON' : '下テキスト OFF';
+  if(lowerCapsToggle) lowerCapsToggle.textContent = lowerCapsOn ? '上下キャプション ON' : '上下キャプション OFF';
+}
+lowerTextToggle?.addEventListener('click',()=>{
+  if(modeStep!==4) return;
+  lowerTextOn = !lowerTextOn;
+  localStorage.setItem(LS.LOWER_TEXT_ON, lowerTextOn ? '1' : '0');
+  applyLowerButtons();
+  updateLowerTextBadge();
+  if(lastDescRefs && lastDescRefs.textCol){
+    lastDescRefs.textCol.style.display = lowerTextOn ? '' : 'none';
+  }else{
+    renderDesc();
+  }
+});
+lowerCapsToggle?.addEventListener('click',()=>{
+  if(modeStep!==4) return;
+  lowerCapsOn = !lowerCapsOn;
+  localStorage.setItem(LS.LOWER_CAPS_ON, lowerCapsOn ? '1' : '0');
+  applyLowerButtons();
+  renderDesc();
+});
+
+/* ====================== バッジ＆UI ====================== */
+function updateBadges(){
+  zoomBadge.textContent=`ズーム ${Math.round(Number(zoom)||100)}%`;
+  const label=currentId?`サムネ(選択) ${getCardScale(currentId)}%`:`サムネ(選択) ${CONFIG.DEFAULT_THUMB_SCALE}%`;
+  thumbScaleBadge.textContent=label;
+  if(descImgScaleBadge) descImgScaleBadge.textContent=`画像 ${Math.round(Number(descImgScale)||100)}%`;
+  if(descTextScaleBadge) descTextScaleBadge.textContent=`文字 ${Math.round(Number(descTextScale)||100)}%`;
+  kbStateBadge.textContent = `KB: ${kbOn?'ON':'OFF'}`;
+  lowerStateBadge.textContent = `下画面: ${lowerOn?'ON':'OFF'}`;
+  lowerTextBadge.textContent  = `下テキスト: ${lowerTextOn ? 'ON' : 'OFF'}`;
+  lowerTextBadge.title = (modeStep===4)
+    ? '管理3で切替（画像は残しテキスト列のみON/OFF）'
+    : 'このモードでは変更できません（管理3で切替）';
+  lowerTextBadge.style.opacity = (modeStep===4) ? '1' : '.75';
+  adminHint.hidden=!(modeStep===2||modeStep===3);
+  applyLowerButtons();
+}
+function updateToolbarByMode(step){
+  const up=document.querySelectorAll('[data-role~="upperCtl"]');
+  const low=document.querySelectorAll('[data-role~="lowerCtl"]');
+  const textCtl=document.querySelectorAll('[data-role~="cardTextCtl"]');
+  up.forEach(el=>SHOW(el,false)); low.forEach(el=>SHOW(el,false)); textCtl.forEach(el=>SHOW(el,false));
+  if(step===1){[btnFit,btnOrigin,zoomBadge,thumbScaleBadge].forEach(el=>SHOW(el,true));}
+  if(step===2){up.forEach(el=>SHOW(el,true)); textCtl.forEach(el=>SHOW(el,true));}
+  if(step===3){up.forEach(el=>SHOW(el,true)); textCtl.forEach(el=>SHOW(el,true));}
+  if(step===4){low.forEach(el=>SHOW(el,true));}
+  if(step===5){ /* 管理4: UIは自由 */ }
+  applyLowerButtons();
+}
+function applyModeUI(){
+  const labels={1:'使用者',2:'管理1',3:'管理2',4:'管理3',5:'管理4'};
+  modeToggle.textContent=labels[modeStep];
+  updateToolbarByMode(modeStep);
+  document.documentElement.classList.toggle('mode-m3', modeStep===4);
+  if(window.__applySplitVisibleOnly) window.__applySplitVisibleOnly();
+  updateBadges();
+}
+
+/* ====================== 追加キー：T / Y / K / L / ZXCVB / Shift+S / R ====================== */
+const ZXCVB_ROOT_NAME = 'UNNAMED'; // 一つ上のこのフォルダ配下
+const ZXCVB_MAP = { Z:'A', X:'B', C:'C', V:'D', B:'E' };
+let freezeHover = false;
+
+document.addEventListener('keydown',(e)=>{
+  const key = e.key;
+  const up = key.toUpperCase();
+
+  // Shift+S は常に有効（総合キーロック切替）
+  if (up==='S' && e.shiftKey){
+    kbOn = !kbOn; localStorage.setItem(LS.KB_ON, kbOn ? '1':'0'); updateBadges();
+    return;
+  }
+
+  // キーボード無効中はここで停止（上の Shift+S は例外）
+  if (!kbOn) return;
+
+  // R：モード循環
+  if (up==='R'){
+    modeStep=(modeStep%5)+1; localStorage.setItem(LS.MODESTEP,String(modeStep)); applyModeUI(); renderDesc();
+  }
+
+  // T：ツールバー表示切替
+  if (up==='T'){
+    toolbarOpen = !toolbarOpen; localStorage.setItem(LS.TB,toolbarOpen?'1':'0'); applyToolbarOpen();
+  }
+
+  // Y：下画面 表示/非表示（上段自動拡縮あり）※永続しない
+  if (up==='Y'){
+    lowerOn = !lowerOn;
+    if(window.__applyLowerOnOff) window.__applyLowerOnOff();
+    renderDesc(); updateBadges();
+  }
+
+  // K/L：下テキスト列全体を横スライド
+  if (up==='K') slideDescText('left');
+  if (up==='L') slideDescText('right');
+
+  // ZXCVB：一つ上の UNNAMED/A〜E/<page>.html へ遷移
+  if (ZXCVB_MAP[up]){
+    const sub = ZXCVB_MAP[up];
+    const page4 = getPage4FromPathOrTitle();
+    const baseDir = location.pathname.replace(/\/[^/]*$/,'/'); // …/FOLDER/
+    const upOne   = baseDir.replace(/\/[^/]+\/$/,'/');          // …/
+    const href = upOne + ZXCVB_ROOT_NAME + '/' + sub + '/' + page4 + '.html';
+    location.href = href;
+  }
+});
+
+/* ▼ K/L：列全体の横スライド */
+function slideDescText(dir){
+  if(!lastDescRefs || !lastDescRefs.textCol) return;
+  const delta = (dir === 'right') ? +160 : -160;
+  const target = lastDescRefs.textCol;
+  try{ target.scrollBy({left: delta, behavior:'smooth'}); }
+  catch(_){ target.scrollLeft += delta; }
+}
+
+/* ====================== 下画像サイズ適用 ====================== */
+function applyScaledImageSize(wrap,img,scalePercent){
+  const s=(Number(scalePercent)||100)/100;
+  const setSize=()=>{const w=Math.max(1,Math.round((img.naturalWidth||600)*s)); wrap.style.width=w+'px';};
+  if(img.complete&&img.naturalWidth) setSize(); else img.addEventListener('load',setSize,{once:true});
+}
+
+/* ====================== 書き出し（位置/個別倍率 → state_XXXX.js） ====================== */
+function downloadCurrentPageState(){
+  const page4 = getPage4FromPathOrTitle();
+  const type2 = getTypeFromPath();
+  const json  = JSON.stringify({ pos, scale: thumbScaleMap, textOverride: TXT_OVR });
+  const js = `// ./data/state_${page4}.js
+window.KANJI_PACK=window.KANJI_PACK||{};
+(KANJI_PACK._ovState=KANJI_PACK._ovState||{})["${type2}"]=KANJI_PACK._ovState["${type2}"]||{};
+KANJI_PACK._ovState["${type2}"]["${page4}"]=${json};
+`;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([js],{type:'application/javascript'}));
+  a.download=`state_${page4}.js`;
+  document.body.appendChild(a); a.click();
+  URL.revokeObjectURL(a.href); a.remove();
+}
+
+/* ====================== 画面サイズスナップショット（任意） ====================== */
+function downloadSizeSnapshot(){
+  const page4 = getPage4FromPathOrTitle();
+  const type2 = getTypeFromPath();
+  const upRect  = viewport.getBoundingClientRect();
+  const lowRect = document.querySelector('.paneBottom').getBoundingClientRect();
+  const card1El = stage.querySelector('.card[data-id]');
+  const c1 = card1El ? card1El.getBoundingClientRect() : {width:0,height:0};
+
+  const payload = {
+    upper: { w: Math.round(upRect.width),  h: Math.round(upRect.height)  },
+    lower: { w: Math.round(lowRect.width), h: Math.round(lowRect.height) },
+    card1: { w: Math.round(c1.width),      h: Math.round(c1.height)      },
+    measuredAt: new Date().toISOString()
+  };
+
+  const js = `// ./data/sizes_${page4}.js
+window.KANJI_PACK=window.KANJI_PACK||{};
+(KANJI_PACK._sizes=KANJI_PACK._sizes||{})["${type2}"]=KANJI_PACK._sizes["${type2}"]||{};
+KANJI_PACK._sizes["${type2}"]["${page4}"]=${JSON.stringify(payload)};
+`;
+
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([js],{type:'application/javascript'}));
+  a.download=`sizes_${page4}.js`;
+  document.body.appendChild(a); a.click();
+  URL.revokeObjectURL(a.href); a.remove();
+}
+
+/* ====================== 右下：DL配置 / DL画面 / 次へ + ジャンプ保存 ====================== */
+function nextPageHref(){
+  const cur  = getPage4FromPathOrTitle();
+  const next = String((parseInt(cur,10)||0)+1).padStart(4,'0');
+  const base = location.pathname.replace(/\/[^/]*$/,'/'); // 同一フォルダ
+  return base + next + '.html';
+}
+btnDL?.addEventListener('click',()=>{ downloadCurrentPageState(); });
+btnDLSizes?.addEventListener('click',()=>{ downloadSizeSnapshot(); });
+btnNext?.addEventListener('click',()=>{ window.location.href = nextPageHref(); });
+
+// ジャンプ：今は保存のみ（将来のナビ用）
+(function(){
+  const saved = localStorage.getItem(LS.JUMP_CHAR) || '';
+  if(saved) jumpInput.value = saved.slice(0,1);
+  btnJump?.addEventListener('click',()=>{
+    const v = (jumpInput.value||'').slice(0,1);
+    localStorage.setItem(LS.JUMP_CHAR, v);
+    btnJump.textContent = v ? `保存:${v}` : '保存:空';
+    setTimeout(()=>{ btnJump.textContent='ジャンプ'; },800);
+  });
+})();
+
+/* ====================== 初期化 ====================== */
+function renderAll(){renderStage(); renderDesc(); updateBadges();}
+
+let toolbarOpen=(localStorage.getItem(LS.TB)??'1')!=='0';
+function applyToolbarOpen(){
+  toolbarBody.style.maxHeight=toolbarOpen?'320px':'0';
+  toolbarBody.style.opacity  =toolbarOpen?'1':'0';
+  toolbarToggle.setAttribute('aria-expanded',String(toolbarOpen));
+  toolbarToggle.textContent=toolbarOpen?'ツールを隠す ▲':'ツールを表示 ▼';
+}
+toolbarToggle.addEventListener('click',()=>{toolbarOpen=!toolbarOpen; localStorage.setItem(LS.TB,toolbarOpen?'1':'0'); applyToolbarOpen();});
+modeToggle.addEventListener('click',()=>{ modeStep=(modeStep%5)+1; localStorage.setItem(LS.MODESTEP,String(modeStep)); applyModeUI(); renderDesc(); });
+
+document.addEventListener('keydown',(e)=>{ if(e.key==='Escape'&&modeStep===3){ clearSelection(); }});
+
+async function init(){
+  const page4 = getPage4FromPathOrTitle();
+  const type2 = getTypeFromPath();
+
+  // ページ再読み込み・別ページ移動後は下画面は常にONへ復帰
+  lowerOn = true;
+  // 参照用に痕跡だけ保存（機能上は読まない）
+  localStorage.setItem(LS.LOWER_ON, '1');
+
+  await loadScript('./data/text_map.js');
+  await loadScript('./data/cards.js');
+
+  await tryLoadExternalState(type2, page4);
+
+  buildDataFromExternal();
+
+  await applyStateForPageAfterBuild(page4, type2);
+
+  items.forEach(it=>{ if(!it.imgSrc) it.imgSrc=svgDataUri(it.number); });
+
+  if(localStorage.getItem(LS.ZOOM)===null){saveNum(LS.ZOOM,CONFIG.DEFAULT_ZOOM); zoom=CONFIG.DEFAULT_ZOOM;}
+  document.documentElement.style.setProperty('--split', String(loadNum(LS.SPLIT,62)));
+  applyToolbarOpen(); applyModeUI();
+  updateTotalCounter();
+
+  if(window.__applyLowerOnOff) window.__applyLowerOnOff();
+
+  renderStage(); renderDesc();
+
+  btnFit?.addEventListener('click',()=>{ pan={x:0,y:0}; zoom=100; saveNum(LS.ZOOM,zoom); renderStage(); updateBadges(); });
+  btnOrigin?.addEventListener('click',()=>{ pan={x:0,y:0}; renderStage(); });
+}
+init();
+</script>
+</body>
+</html>
